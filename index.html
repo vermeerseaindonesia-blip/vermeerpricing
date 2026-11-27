@@ -57,6 +57,9 @@ tr.nf td{color:var(--bad)}
 .stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:6px 0 4px}
 .stat div{background:var(--soft);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--mut)}.stat b{display:block;color:var(--ink);font-size:16px}
 .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--y);width:0;transition:width .2s}
+.pw{position:relative}.pw input{padding-right:52px}
+.eye{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mut);display:grid;place-items:center}
+.eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.eye .x{display:none}.eye[aria-pressed=true] .x{display:inline}.eye:hover{color:var(--ink)}
 .chk{display:flex;gap:8px;align-items:center;color:var(--ink);min-height:44px;margin:0}.chk input{width:20px;height:20px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--blk);color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.on{opacity:1}
 [hidden]{display:none!important}
@@ -90,13 +93,13 @@ tr.nf td{color:var(--bad)}
     <div class="tabs"><button id="tLogin" class="on">Masuk</button><button id="tSignup">Daftar</button></div>
     <form id="fLogin">
       <div class="f"><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="email" required></div>
-      <div class="f"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+      <div class="f"><label for="lPass">Password</label><div class="pw"><input id="lPass" type="password" autocomplete="current-password" required><button type="button" class="eye" data-pw="lPass" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="o" cx="12" cy="12" r="3"/><path class="x" d="M4 4l16 16"/></svg></button></div></div>
       <div class="row"><button class="pri" type="submit">Masuk</button><button type="button" class="link" id="forgot">Lupa password?</button></div>
     </form>
     <form id="fSignup" hidden>
       <div class="f"><label for="sName">Nama lengkap</label><input id="sName" autocomplete="name" required></div>
       <div class="f"><label for="sEmail">Email</label><input id="sEmail" type="email" autocomplete="email" required></div>
-      <div class="f"><label for="sPass">Password (min. 8 karakter)</label><input id="sPass" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="f"><label for="sPass">Password (min. 8 karakter)</label><div class="pw"><input id="sPass" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="eye" data-pw="sPass" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="o" cx="12" cy="12" r="3"/><path class="x" d="M4 4l16 16"/></svg></button></div></div>
       <div class="f"><label for="sCode">Kode undangan dari admin</label><input id="sCode" autocomplete="off" autocapitalize="characters" required></div>
       <div class="row"><button class="pri" type="submit">Daftar</button></div>
     </form>
@@ -107,7 +110,7 @@ tr.nf td{color:var(--bad)}
   <section id="vReset" class="card auth" hidden>
     <h2>Buat password baru</h2>
     <form id="fReset">
-      <div class="f"><label for="rPass">Password baru (min. 8 karakter)</label><input id="rPass" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="f"><label for="rPass">Password baru (min. 8 karakter)</label><div class="pw"><input id="rPass" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="eye" data-pw="rPass" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="o" cx="12" cy="12" r="3"/><path class="x" d="M4 4l16 16"/></svg></button></div></div>
       <div class="row"><button class="pri" type="submit">Simpan password</button></div>
     </form>
     <p class="msg" id="resetMsg" role="status"></p>
@@ -193,8 +196,8 @@ tr.nf td{color:var(--bad)}
 <script>
 // ======================= KONFIGURASI =======================
 // Ambil dari Supabase: Project Settings > API (Project URL & anon public key).
-const SUPABASE_URL = 'https://dasmyuatvwmwdaiuxnfz.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhc215dWF0dndtd2RhaXV4bmZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3ODc2OTcsImV4cCI6MjExMTM2MzY5N30.TFrSxQwS4f2Jf9Kri5Wco-R183uvLDPnoNyQpTWSRsg';
+const SUPABASE_URL = 'https://XXXXXXXX.supabase.co';
+const SUPABASE_ANON_KEY = 'ISI_ANON_PUBLIC_KEY_DI_SINI';
 // ===========================================================
 </script>
 <script>
@@ -326,8 +329,11 @@ if(!window.supabase||/XXXX|ISI_/.test(SUPABASE_URL+SUPABASE_ANON_KEY)){show('vSe
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let me=null, rows=[], recovering=false;
 
+document.addEventListener('click',e=>{const b=e.target.closest('.eye');if(!b)return;const i=$(b.dataset.pw);const show=i.type==='password';
+  i.type=show?'text':'password';b.setAttribute('aria-pressed',show);const t=show?'Sembunyikan password':'Tampilkan password';b.setAttribute('aria-label',t);b.title=t;i.focus()});
 // ---------- Auth ----------
-function authTab(t){$('tLogin').classList.toggle('on',t==='login');$('tSignup').classList.toggle('on',t==='signup');$('fLogin').hidden=t!=='login';$('fSignup').hidden=t!=='signup';msg('authMsg','')}
+function hidePw(){for(const b of document.querySelectorAll('.eye[aria-pressed=true]'))b.click()}
+function authTab(t){hidePw();$('tLogin').classList.toggle('on',t==='login');$('tSignup').classList.toggle('on',t==='signup');$('fLogin').hidden=t!=='login';$('fSignup').hidden=t!=='signup';msg('authMsg','')}
 $('tLogin').onclick=()=>authTab('login');$('tSignup').onclick=()=>authTab('signup');
 function friendly(e){const m=e?.message||String(e);
   if(/Invalid login/i.test(m))return 'Email atau password salah.';
