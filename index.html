@@ -61,6 +61,10 @@ tr.nf td{color:var(--bad)}
 .pw{position:relative}.pw input{padding-right:52px}
 .eye{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mut);display:grid;place-items:center}
 .eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.eye .x{display:none}.eye[aria-pressed=true] .x{display:inline}.eye:hover{color:var(--ink)}
+.inv{border:1px solid var(--line);border-left:4px solid var(--y);border-radius:8px;padding:12px 14px;margin-top:12px;background:var(--bg)}
+.inv pre{white-space:pre-wrap;font:15px/1.5 Inter,sans-serif;margin:0 0 10px;overflow-wrap:anywhere}
+a.btn{display:inline-flex;align-items:center;font:600 13px Inter,sans-serif;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
+a.btn.wa{background:#25d366;border-color:#25d366;color:#0b2e17}
 .chk{display:flex;gap:8px;align-items:center;color:var(--ink);min-height:44px;margin:0}.chk input{width:20px;height:20px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--blk);color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.on{opacity:1}
 [hidden]{display:none!important}
@@ -176,15 +180,18 @@ tr.nf td{color:var(--bad)}
 
     <div class="card">
       <h2>Kode undangan</h2>
-      <form id="fCode" class="grid3">
-        <div><label for="cUses">Bisa dipakai (orang)</label><input id="cUses" type="number" min="1" value="1" required></div>
-        <div><label for="cDays">Berlaku (hari, kosong = tanpa batas)</label><input id="cDays" type="number" min="1" value="14"></div>
-        <div><label for="cNote">Catatan (mis. nama/divisi)</label><input id="cNote"></div>
-        <label class="chk"><input type="checkbox" id="cAdmin"> Jadikan admin</label>
-        <div><button class="pri" type="submit">Buat kode</button></div>
+      <form id="fCode">
+        <div class="f"><label for="cEmails">Email calon pengguna (satu per baris, bisa beberapa sekaligus)</label><textarea id="cEmails" style="min-height:90px;font-family:Inter,sans-serif" placeholder="perdana@vermeersea.com&#10;budi@vermeersea.com" required></textarea></div>
+        <div class="grid3 f">
+          <div><label for="cDays">Berlaku (hari)</label><input id="cDays" type="number" min="1" value="7"></div>
+          <div><label for="cNote">Catatan (mis. divisi)</label><input id="cNote"></div>
+          <label class="chk"><input type="checkbox" id="cAdmin"> Jadikan admin</label>
+          <div><button class="pri" type="submit">Buat kode &amp; undangan</button></div>
+        </div>
       </form>
       <p class="msg" id="codeMsg" role="status"></p>
-      <div class="scroll"><table class="stack"><thead><tr><th>Kode</th><th>Catatan</th><th class="n">Terpakai</th><th>Berlaku s/d</th><th>Status</th><th></th></tr></thead><tbody id="codeTb"></tbody></table></div>
+      <div id="invites"></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>Email</th><th>Kode</th><th>Catatan</th><th>Berlaku s/d</th><th>Status</th><th></th></tr></thead><tbody id="codeTb"></tbody></table></div>
     </div>
 
     <div class="card">
@@ -200,6 +207,8 @@ tr.nf td{color:var(--bad)}
 // Ambil dari Supabase: Project Settings > API (Project URL & anon public key).
 const SUPABASE_URL = 'https://dasmyuatvwmwdaiuxnfz.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhc215dWF0dndtd2RhaXV4bmZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3ODc2OTcsImV4cCI6MjExMTM2MzY5N30.TFrSxQwS4f2Jf9Kri5Wco-R183uvLDPnoNyQpTWSRsg';
+// Nama aplikasi yang muncul di pesan undangan.
+const APP_NAME = 'Kalkulator Harga Part VSEA Indonesia';
 // ===========================================================
 </script>
 <script>
@@ -347,7 +356,7 @@ $('tLogin').onclick=()=>authTab('login');$('tSignup').onclick=()=>authTab('signu
 function friendly(e){const m=e?.message||String(e);
   if(/Invalid login/i.test(m))return 'Email atau password salah.';
   if(/Email not confirmed/i.test(m))return 'Email belum dikonfirmasi. Cek kotak masuk Anda.';
-  if(/Database error saving new user/i.test(m))return 'Kode undangan tidak valid, kedaluwarsa, atau sudah habis dipakai.';
+  if(/Database error saving new user/i.test(m))return 'Kode undangan tidak valid, sudah dipakai, atau bukan untuk email ini.';
   if(/already registered/i.test(m))return 'Email ini sudah terdaftar. Silakan masuk.';
   if(/rate limit/i.test(m))return 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.';
   return m}
@@ -359,9 +368,10 @@ $('forgot').onclick=async()=>{const email=$('lEmail').value.trim();if(!email){ms
   msg('authMsg',error?friendly(error):'Link reset password sudah dikirim ke email Anda.',error?'err':'ok')};
 $('fSignup').addEventListener('submit',async e=>{e.preventDefault();
   const code=key($('sCode').value);msg('authMsg','Memeriksa kode undangan…');
-  const {data:ok,error:ce}=await sb.rpc('check_invite_code',{p_code:code});
+  const {data:ok,error:ce}=await sb.rpc('check_invite_code',{p_code:code,p_email:$('sEmail').value.trim()});
   if(ce){msg('authMsg',friendly(ce),'err');return}
-  if(!ok){msg('authMsg','Kode undangan tidak valid, kedaluwarsa, atau sudah habis dipakai.','err');return}
+  if(ok==='email'){msg('authMsg','Kode ini dibuat untuk email lain. Pakai email yang tertera di undangan.','err');return}
+  if(ok!=='ok'){msg('authMsg','Kode undangan tidak valid, kedaluwarsa, atau sudah habis dipakai.','err');return}
   const {data,error}=await sb.auth.signUp({email:$('sEmail').value.trim(),password:$('sPass').value,options:{data:{full_name:$('sName').value.trim(),invite_code:code},emailRedirectTo:pageUrl()}});
   if(error){msg('authMsg',friendly(error),'err');return}
   if(!data.session){msg('authMsg','Pendaftaran berhasil. Cek email Anda dan klik link konfirmasi, lalu masuk.','ok');authTab('login');msg('authMsg','Pendaftaran berhasil. Cek email Anda dan klik link konfirmasi, lalu masuk.','ok')}});
@@ -462,23 +472,43 @@ $('xUpload').onclick=async()=>{
 
 // ---------- Admin: kode undangan ----------
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const newCode=()=>'VSEA-'+[...crypto.getRandomValues(new Uint8Array(8))].map(b=>ALPH[b%ALPH.length]).join('').replace(/(.{4})/,'$1-');
+const newCode=()=>{const r=[...crypto.getRandomValues(new Uint8Array(10))].map(b=>ALPH[b%ALPH.length]).join('');return r.slice(0,5)+'-'+r.slice(5)};
+const dnum=d=>new Date(d).toLocaleDateString('id-ID',{day:'numeric',month:'numeric',year:'numeric'});
+const inviteUrl=c=>pageUrl()+'?kode='+encodeURIComponent(c.code);
+function inviteText(c){
+  const who=c.email?` untuk email ${c.email}`:'';
+  return `Halo, berikut kode pendaftaran ${APP_NAME}${who}:\n\nKode: ${c.code}\nBerlaku sampai ${c.expires_at?dnum(c.expires_at):'(tanpa batas waktu)'}\n\nDaftar di: ${inviteUrl(c)}\n`+
+    (c.email?`Pakai email yang sama (${c.email}) saat mendaftar. `:'')+(c.max_uses===1?'Kode hanya bisa dipakai sekali.':`Kode bisa dipakai ${c.max_uses} orang.`)}
+function inviteCard(c){const t=inviteText(c);
+  const wa='https://wa.me/?text='+encodeURIComponent(t);
+  const mail='mailto:'+encodeURIComponent(c.email||'')+'?subject='+encodeURIComponent('Undangan '+APP_NAME)+'&body='+encodeURIComponent(t);
+  return `<div class="inv"><pre>${esc(t)}</pre><div class="row" style="margin:0"><button class="sm" data-copytext="${esc(t)}">Salin pesan</button><a class="btn wa" href="${esc(wa)}" target="_blank" rel="noopener">Kirim via WhatsApp</a>${c.email?`<a class="btn" href="${esc(mail)}">Kirim via Email</a>`:''}</div></div>`}
+let codeCache=[];
 async function loadCodes(){
-  const {data,error}=await sb.from('invite_codes').select('*').order('created_at',{ascending:false}).limit(200);
+  const {data,error}=await sb.from('invite_codes').select('*').order('created_at',{ascending:false}).limit(300);
   if(error){$('codeTb').innerHTML=`<tr><td colspan="6">${esc(friendly(error))}</td></tr>`;return}
-  const now=Date.now();
+  codeCache=data;const now=Date.now();
   $('codeTb').innerHTML=data.map(c=>{const exp=c.expires_at&&new Date(c.expires_at).getTime()<=now;const full=c.used_count>=c.max_uses;
-    const st=c.is_revoked?'<span class="tag bad">Dicabut</span>':exp?'<span class="tag l">Kedaluwarsa</span>':full?'<span class="tag l">Habis</span>':'<span class="tag">Aktif</span>';
+    const st=c.is_revoked?'<span class="tag bad">Dicabut</span>':full?'<span class="tag l">Sudah dipakai</span>':exp?'<span class="tag l">Kedaluwarsa</span>':'<span class="tag">Aktif</span>';
     const live=!c.is_revoked&&!exp&&!full;
-    return `<tr><td><b>${esc(c.code)}</b>${c.grants_admin?' <span class="tag l">admin</span>':''}</td><td>${esc(c.note||'')}</td><td class="n">${c.used_count}/${c.max_uses}</td><td>${c.expires_at?esc(dfmt(c.expires_at)):'Tanpa batas'}</td><td>${st}</td><td>${live?`<div class="row" style="margin:0"><button class="sm" data-copy="${esc(c.code)}">Salin</button><button class="sm" data-revoke="${esc(c.code)}">Cabut</button></div>`:''}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Belum ada kode.</td></tr>'}
+    return `<tr><td>${c.email?esc(c.email):'<span class="hint">Semua email</span>'}</td><td><b>${esc(c.code)}</b>${c.grants_admin?' <span class="tag l">admin</span>':''}</td><td>${esc(c.note||'')}</td><td>${c.expires_at?esc(dnum(c.expires_at)):'Tanpa batas'}</td><td>${st}</td><td>${live?`<div class="row" style="margin:0"><button class="sm" data-invite="${esc(c.code)}">Undangan</button><button class="sm" data-revoke="${esc(c.code)}">Cabut</button></div>`:''}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Belum ada kode.</td></tr>'}
 $('fCode').addEventListener('submit',async e=>{e.preventDefault();
-  const days=parseInt($('cDays').value,10);const row={code:newCode(),max_uses:Math.max(1,parseInt($('cUses').value,10)||1),note:$('cNote').value.trim()||null,grants_admin:$('cAdmin').checked,expires_at:days>0?new Date(Date.now()+days*864e5).toISOString():null};
-  const {error}=await sb.from('invite_codes').insert(row);
+  const list=[...new Set($('cEmails').value.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))];
+  const bad=list.filter(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if(!list.length){msg('codeMsg','Isi minimal satu email.','err');return}
+  if(bad.length){msg('codeMsg','Format email salah: '+bad.join(', '),'err');return}
+  const days=parseInt($('cDays').value,10);const exp=days>0?new Date(Date.now()+days*864e5).toISOString():null;
+  const rows=list.map(email=>({code:newCode(),email,max_uses:1,note:$('cNote').value.trim()||null,grants_admin:$('cAdmin').checked,expires_at:exp}));
+  const {error}=await sb.from('invite_codes').insert(rows);
   if(error){msg('codeMsg',friendly(error),'err');return}
-  msg('codeMsg','Kode dibuat: '+row.code,'ok');$('cNote').value='';$('cAdmin').checked=false;loadCodes()});
-$('codeTb').addEventListener('click',async e=>{const c=e.target.closest('[data-copy]'),r=e.target.closest('[data-revoke]');
-  if(c){const t=`Daftar Kalkulator Harga Part VSEA di ${pageUrl()} dengan kode undangan: ${c.dataset.copy}`;try{await navigator.clipboard.writeText(t);toast('Kode & link disalin')}catch(_){toast(c.dataset.copy)}}
-  if(r){const {error}=await sb.from('invite_codes').update({is_revoked:true}).eq('code',r.dataset.revoke);if(error)toast(friendly(error));else{toast('Kode dicabut');loadCodes()}}});
+  msg('codeMsg',rows.length===1?'Kode dibuat. Kirim undangan di bawah ini:':rows.length+' kode dibuat. Kirim undangan masing-masing di bawah ini:','ok');
+  $('invites').innerHTML=rows.map(inviteCard).join('');
+  $('cEmails').value='';$('cNote').value='';$('cAdmin').checked=false;loadCodes()});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-copytext]');if(!t)return;
+  try{await navigator.clipboard.writeText(t.dataset.copytext);toast('Pesan undangan disalin')}catch(_){toast('Gagal menyalin di browser ini')}});
+$('codeTb').addEventListener('click',async e=>{const i=e.target.closest('[data-invite]'),r=e.target.closest('[data-revoke]');
+  if(i){const c=codeCache.find(x=>x.code===i.dataset.invite);if(c){$('invites').innerHTML=inviteCard(c);msg('codeMsg','Undangan untuk '+(c.email||c.code)+':','ok');$('codeMsg').scrollIntoView({behavior:'smooth',block:'center'})}}
+  if(r){const {error}=await sb.from('invite_codes').update({is_revoked:true}).eq('code',r.dataset.revoke);if(error)toast(friendly(error));else{toast('Kode dicabut');$('invites').innerHTML='';loadCodes()}}});
 
 // ---------- Admin: pengguna ----------
 async function loadUsers(){
@@ -493,6 +523,8 @@ $('userTb').addEventListener('click',async e=>{const a=e.target.closest('[data-a
   if(error)toast(friendly(error));else{toast('Tersimpan');loadUsers()}});
 
 function loadAdmin(){loadStatus();loadCodes();loadUsers()}
+{const q=new URLSearchParams(location.search);const k=q.get('kode');
+  if(k){authTab('signup');$('sCode').value=k.toUpperCase();history.replaceState(null,'',pageUrl()+location.hash)}}
 route();
 }
 </script>
