@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>if(!window.supabase)document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#121210);--card:light-dark(#fff,#1c1c19);--ink:light-dark(#16150f,#f2f0e8);--mut:light-dark(#6b685d,#a19d8f);--line:light-dark(#e3e0d6,#2f2e29);--y:#ffcd00;--yd:light-dark(#8a6d00,#ffcd00);--blk:#16150f;--bad:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1d6b2f,#7fd88f);--soft:light-dark(#fff8d6,#2a2610)}
 *{box-sizing:border-box;min-width:0}
@@ -85,7 +86,8 @@ tr.nf td{color:var(--bad)}
   <!-- Belum dikonfigurasi -->
   <section id="vSetup" class="card auth" hidden>
     <h2>Aplikasi belum terhubung ke Supabase</h2>
-    <p>Isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di bagian KONFIGURASI pada file <code>index.html</code>, lalu upload ulang ke GitHub.</p>
+    <ul id="setupList"></ul>
+    <p class="hint">Setelah memperbaiki, upload ulang <code>index.html</code> ke GitHub, tunggu 1–2 menit, lalu muat ulang halaman dengan Ctrl+F5.</p>
   </section>
 
   <!-- Masuk / Daftar -->
@@ -196,8 +198,8 @@ tr.nf td{color:var(--bad)}
 <script>
 // ======================= KONFIGURASI =======================
 // Ambil dari Supabase: Project Settings > API (Project URL & anon public key).
-const SUPABASE_URL = 'https://XXXXXXXX.supabase.co';
-const SUPABASE_ANON_KEY = 'ISI_ANON_PUBLIC_KEY_DI_SINI';
+const SUPABASE_URL = 'https://dasmyuatvwmwdaiuxnfz.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhc215dWF0dndtd2RhaXV4bmZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3ODc2OTcsImV4cCI6MjExMTM2MzY5N30.TFrSxQwS4f2Jf9Kri5Wco-R183uvLDPnoNyQpTWSRsg';
 // ===========================================================
 </script>
 <script>
@@ -325,7 +327,14 @@ function msg(id,text,kind){const e=$(id);e.textContent=text||'';e.className='msg
 const VIEWS=['vSetup','vAuth','vReset','vBlocked','vCalc','vAdmin'];
 function show(v){for(const x of VIEWS)$(x).hidden=x!==v;$('navCalc').classList.toggle('on',v==='vCalc');$('navAdmin').classList.toggle('on',v==='vAdmin')}
 
-if(!window.supabase||/XXXX|ISI_/.test(SUPABASE_URL+SUPABASE_ANON_KEY)){show('vSetup');throw new Error('Supabase belum dikonfigurasi')}
+{const P=[];
+  const url=typeof SUPABASE_URL==='string'?SUPABASE_URL.trim():'',k=typeof SUPABASE_ANON_KEY==='string'?SUPABASE_ANON_KEY.trim():'';
+  if(!url||url.includes('XXXX'+'XXXX'))P.push('<b>SUPABASE_URL</b> masih berisi contoh. Ganti dengan Project URL dari Supabase (Project Settings → API), mis. <code>https://abcdefgh.supabase.co</code>.');
+  else if(!/^https:\/\/[^\s/]+\.[^\s/]+\/?$/.test(url))P.push('<b>SUPABASE_URL</b> formatnya tidak sesuai: <code>'+esc(url)+'</code>. Isi hanya alamat dasarnya, mis. <code>https://abcdefgh.supabase.co</code> (tanpa /rest/v1 dan tanpa spasi).');
+  if(!k||k.startsWith('ISI_'+'ANON'))P.push('<b>SUPABASE_ANON_KEY</b> masih berisi contoh. Ganti dengan kunci <i>anon public</i> (atau <i>publishable</i>) dari Project Settings → API.');
+  else if(k.length<30||/\s/.test(k))P.push('<b>SUPABASE_ANON_KEY</b> tampaknya tidak lengkap atau mengandung spasi. Salin ulang seluruh kuncinya.');
+  if(!window.supabase)P.push('Library Supabase gagal dimuat oleh browser. Periksa koneksi internet, atau apakah jaringan kantor/ad-blocker memblokir <code>cdn.jsdelivr.net</code> dan <code>unpkg.com</code>.');
+  if(P.length){$('setupList').innerHTML=P.map(x=>'<li>'+x+'</li>').join('');show('vSetup');throw new Error('Supabase belum dikonfigurasi')}}
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let me=null, rows=[], recovering=false;
 
