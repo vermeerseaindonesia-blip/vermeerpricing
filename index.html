@@ -11,7 +11,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#121210);--card:light-dark(#fff,#1c1c19);--ink:light-dark(#16150f,#f2f0e8);--mut:light-dark(#6b685d,#a19d8f);--line:light-dark(#e3e0d6,#2f2e29);--y:#ffcd00;--yd:light-dark(#8a6d00,#ffcd00);--blk:#16150f;--bad:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1d6b2f,#7fd88f);--soft:light-dark(#fff8d6,#2a2610)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;font-feature-settings:'calt' 0}
 h1,h2,.fig-n{font-family:Archivo,Inter,sans-serif}
 .brand{background:#fff;padding:14px max(4vw,16px)}.brand img{display:block;height:clamp(36px,6vw,60px);width:auto;max-width:100%}
 header{background:var(--blk);color:#f2f0e8;padding:16px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;border-bottom:6px solid var(--y)}
@@ -77,6 +77,13 @@ a.btn.wa{background:#25d366;border-color:#25d366;color:#0b2e17}
 .it .p{grid-row:1/3;grid-column:2;align-self:center;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mut)}
 .it.added{border-color:var(--y)}.it.added .p{color:var(--yd);font-weight:600}
 .qres .note{font-size:13px;color:var(--mut);padding:8px 2px}
+tr.ref td{border-bottom:1px solid var(--line);padding-top:0;font-size:13px;color:var(--mut)}
+tr.has-ref td{border-bottom:0}
+.refsum{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.refsum .m{color:var(--ink)}
+.reftbl{margin-top:6px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.reftbl table{font-size:13px}.reftbl th{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:6px 8px}.reftbl td{padding:5px 8px;color:var(--ink)}
+.it .m{grid-column:1;font-size:12px;color:var(--yd);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [hidden]{display:none!important}
 @media(max-width:860px){.calc{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}.who{margin-left:0}.sum .tot{grid-column:1/-1}}
@@ -146,8 +153,8 @@ a.btn.wa{background:#25d366;border-color:#25d366;color:#0b2e17}
         <label for="inp">Satu part per baris. Boleh tambahkan qty setelah spasi/tab, atau tempel 2 kolom dari Excel.</label>
         <textarea id="inp" spellcheck="false" placeholder="1679013&#10;153264001  2&#10;163710666"></textarea>
         <div class="srch">
-          <label for="q">Cari part (nomor atau nama), lalu ketuk untuk menambahkan</label>
-          <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="mis. 16114034 atau oil filter" aria-controls="qRes">
+          <label for="q">Cari part (nomor, nama, model, arrangement, atau grup), lalu ketuk untuk menambahkan</label>
+          <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="mis. 16114034, oil filter, atau HG6000TX radiator" aria-controls="qRes">
           <div id="qRes" class="qres" role="listbox" aria-label="Hasil pencarian part"></div>
         </div>
         <div class="row">
@@ -193,6 +200,17 @@ a.btn.wa{background:#25d366;border-color:#25d366;color:#0b2e17}
     </div>
 
     <div class="card">
+      <h2>Referensi part (model, arrangement, nama grup)</h2>
+      <div class="stat" id="refStat"></div>
+      <div class="f"><label for="rFile">Pilih file referensi .csv (kolom: part_number, model, arrangement, nama_grup)</label><input id="rFile" type="file" accept=".csv,text/csv"></div>
+      <div id="rPreview"></div>
+      <div class="row"><button class="pri" id="rUpload" hidden>Upload &amp; aktifkan</button></div>
+      <div class="bar" id="rBar" hidden><i></i></div>
+      <p class="msg" id="rMsg" role="status"></p>
+      <p class="hint">Hanya admin yang bisa upload. Pengguna hanya melihat referensi untuk part yang mereka cari, dan referensi tidak ikut tersalin ke Excel. Referensi lama tetap dipakai sampai upload selesai.</p>
+    </div>
+
+    <div class="card">
       <h2>Kode undangan</h2>
       <form id="fCode">
         <div class="f"><label for="cEmails">Email calon pengguna (satu per baris, bisa beberapa sekaligus)</label><textarea id="cEmails" style="min-height:90px;font-family:Inter,sans-serif" placeholder="perdana@vermeersea.com&#10;budi@vermeersea.com" required></textarea></div>
@@ -220,8 +238,8 @@ a.btn.wa{background:#25d366;border-color:#25d366;color:#0b2e17}
 <script>
 // ======================= KONFIGURASI =======================
 // Ambil dari Supabase: Project Settings > API (Project URL & anon public key).
-const SUPABASE_URL = 'https://dasmyuatvwmwdaiuxnfz.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhc215dWF0dndtd2RhaXV4bmZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3ODc2OTcsImV4cCI6MjExMTM2MzY5N30.TFrSxQwS4f2Jf9Kri5Wco-R183uvLDPnoNyQpTWSRsg';
+const SUPABASE_URL = 'https://XXXXXXXX.supabase.co';
+const SUPABASE_ANON_KEY = 'ISI_ANON_PUBLIC_KEY_DI_SINI';
 // Nama aplikasi yang muncul di pesan undangan.
 const APP_NAME = 'Kalkulator Harga Part VSEA Indonesia';
 // ===========================================================
@@ -360,7 +378,7 @@ function show(v){for(const x of VIEWS)$(x).hidden=x!==v;$('navCalc').classList.t
   if(!window.supabase)P.push('Library Supabase gagal dimuat oleh browser. Periksa koneksi internet, atau apakah jaringan kantor/ad-blocker memblokir <code>cdn.jsdelivr.net</code> dan <code>unpkg.com</code>.');
   if(P.length){$('setupList').innerHTML=P.map(x=>'<li>'+x+'</li>').join('');show('vSetup');throw new Error('Supabase belum dikonfigurasi')}}
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-let me=null, rows=[], recovering=false;
+let me=null, rows=[], refs=new Map(), recovering=false;
 
 document.addEventListener('click',e=>{const b=e.target.closest('.eye');if(!b)return;const i=$(b.dataset.pw);const show=i.type==='password';
   i.type=show?'text':'password';b.setAttribute('aria-pressed',show);const t=show?'Sembunyikan password':'Tampilkan password';b.setAttribute('aria-label',t);b.title=t;i.focus()});
@@ -425,6 +443,11 @@ async function calc(){
       const {data,error}=await sb.rpc('lookup_parts',{p_keys:keys.slice(i,i+1000)});
       if(error)throw error;
       for(const r of data)found.set(r.pn_key,r)}
+    refs=new Map();const fk=[...found.keys()];
+    for(let i=0;i<fk.length;i+=500){
+      const {data,error}=await sb.rpc('lookup_refs',{p_keys:fk.slice(i,i+500)});
+      if(error){if(!/lookup_refs/.test(error.message||''))console.warn(error);break}
+      for(const r of data){if(!refs.has(r.pn_key))refs.set(r.pn_key,[]);refs.get(r.pn_key).push(r)}}
     rows=list.map(x=>({...x,hit:found.get(key(x.pn))||null}));render();
   }catch(e){msg('calcMsg','Gagal mencari: '+friendly(e),'err')}
   finally{$('go').disabled=false;$('go').textContent='Hitung harga'}
@@ -436,14 +459,23 @@ function render(){
     f++;const p=h.price;const ok=typeof p==='number';const st=ok?p*x.qty:0;tot+=st;
     const sub=h.sub_to?`<button class="link" data-sub="${esc(h.sub_to)}" title="Tambahkan part pengganti ke daftar">${esc(h.sub_to)}</button>`:'';
     const tag=h.source==='V'?'<span class="tag">Vermeer</span>':'<span class="tag l">Lokal</span>';
-    return `<tr><td>${i+1}</td><td>${esc(h.pn)}</td><td>${sub}</td><td>${esc(h.description)}</td><td class="n">${ok?fmt.format(p):'–'}</td><td class="n">${fmt2.format(x.qty)}</td><td class="n">${ok?fmt.format(st):''}</td><td>${tag}</td></tr>`}).join('');
+    const rf=refs.get(h.pn_key)||[];
+    const main=`<tr${rf.length?' class="has-ref"':''}><td>${i+1}</td><td>${esc(h.pn)}</td><td>${sub}</td><td>${esc(h.description)}</td><td class="n">${ok?fmt.format(p):'–'}</td><td class="n">${fmt2.format(x.qty)}</td><td class="n">${ok?fmt.format(st):''}</td><td>${tag}</td></tr>`;
+    if(!rf.length)return main;
+    const models=[...new Set(rf.map(r=>r.model).filter(Boolean))];
+    const ms=models.slice(0,4).join(', ')+(models.length>4?` +${models.length-4} model lain`:'');
+    return main+`<tr class="ref"><td></td><td colspan="7" data-l="Referensi"><div class="refsum"><span>Model: <span class="m">${esc(ms)}</span></span><button class="link" data-ref="${esc(h.pn_key)}" aria-expanded="false">Lihat ${rf.length} referensi</button></div><div class="reftbl" hidden></div></td></tr>`}).join('');
   $('tb').innerHTML=html||'<tr><td colspan="8" class="empty">Masukkan part number lalu tekan “Hitung harga”.</td></tr>';
   $('sFound').textContent=f;$('sNf').textContent=nf;$('sTot').textContent='Rp '+fmt.format(tot)}
 $('go').onclick=calc;
 $('inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))calc()});
 $('clear').onclick=()=>{$('inp').value='';rows=[];render();store.set('input','');$('inp').focus()};
 $('demo').onclick=()=>{$('inp').value='1679013\n1695005\t2\n153264001\n163551768 3\n163710666\n299200723ML\nCOOLREDL1/L\n12345XYZ';calc()};
-$('tb').addEventListener('click',e=>{const b=e.target.closest('[data-sub]');if(!b)return;$('inp').value=$('inp').value.replace(/\s*$/,'\n')+b.dataset.sub;calc();toast('Part pengganti ditambahkan')});
+$('tb').addEventListener('click',e=>{const t=e.target.closest('[data-ref]');
+  if(t){const box=t.closest('td').querySelector('.reftbl');const open=box.hidden;
+    if(open&&!box.innerHTML){const rf=refs.get(t.dataset.ref)||[];box.innerHTML=`<table><thead><tr><th>Model</th><th>Arrangement</th><th>Nama grup</th></tr></thead><tbody>${rf.map(r=>`<tr><td>${esc(r.model)}</td><td>${esc(r.arrangement)}</td><td>${esc(r.nama_grup)}</td></tr>`).join('')}</tbody></table>`}
+    box.hidden=!open;t.setAttribute('aria-expanded',open);t.textContent=open?'Sembunyikan referensi':`Lihat ${(refs.get(t.dataset.ref)||[]).length} referensi`;return}
+  const b=e.target.closest('[data-sub]');if(!b)return;$('inp').value=$('inp').value.replace(/\s*$/,'\n')+b.dataset.sub;calc();toast('Part pengganti ditambahkan')});
 $('copy').onclick=async()=>{
   const out=[['No','Part Number','Sub to','Part Name','Selling Price','Qty','Subtotal','Sumber'].join('\t')];
   rows.forEach((x,i)=>{const h=x.hit;out.push(h?[i+1,h.pn,h.sub_to||'',(h.description||'').trim(),h.price??'',x.qty,typeof h.price==='number'?h.price*x.qty:'',h.source==='V'?'Vermeer':'Lokal'].join('\t'):[i+1,x.pn,'NOT FOUND','NOT FOUND','NOT FOUND',x.qty,'',''].join('\t'))});
@@ -464,7 +496,7 @@ async function searchParts(v){
   if(!data.length){$('qRes').innerHTML='<div class="note">Tidak ada part yang cocok.</div>';return}
   const inList=new Set(parse().map(x=>key(x.pn)));
   $('qRes').innerHTML=data.map(r=>{const has=inList.has(r.pn_key);
-    return `<button type="button" class="it${has?' added':''}" role="option" data-add="${esc(r.pn)}"><b>${esc(r.pn)}</b><span class="d">${esc(r.description||'')}</span><span class="p">${has?'✓ Ditambahkan':typeof r.price==='number'?'Rp '+fmt.format(r.price):''}</span></button>`}).join('')+
+    return `<button type="button" class="it${has?' added':''}" role="option" data-add="${esc(r.pn)}"><b>${esc(r.pn)}</b><span class="d">${esc(r.description||'')}</span>${r.models?`<span class="m">Model: ${esc(r.models)}</span>`:''}<span class="p">${has?'✓ Ditambahkan':typeof r.price==='number'?'Rp '+fmt.format(r.price):''}</span></button>`}).join('')+
     (data.length>=30?'<div class="note">Menampilkan 30 hasil teratas. Ketik lebih spesifik untuk mempersempit.</div>':'')}
 $('qRes').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;
   const pn=b.dataset.add;const ta=$('inp');
@@ -476,6 +508,7 @@ $('qRes').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if
 let parsed=null;
 async function loadStatus(){
   const {data:s}=await sb.from('app_settings').select('*').eq('id',1).maybeSingle();
+  $('refStat').innerHTML=s&&s.ref_batch?[['Part dengan referensi',fmt.format(s.ref_parts||0)],['Baris referensi',fmt.format(s.ref_count||0)],['File',s.ref_file||'–'],['Diperbarui',dfmt(s.ref_updated_at)]].map(([a,b])=>`<div>${esc(a)}<b>${esc(b)}</b></div>`).join(''):(s&&'ref_batch' in s?'<div>Status<b>Belum ada referensi — upload file CSV</b></div>':'<div>Status<b>Fitur referensi belum aktif: jalankan supabase-update-3.sql</b></div>');
   $('dataStat').innerHTML=s&&s.active_batch?[['Berlaku',dfmt(s.validity)],['Jumlah part',fmt.format(s.row_count||0)],['File',s.source_file||'–'],['Diperbarui',dfmt(s.updated_at)]].map(([a,b])=>`<div>${esc(a)}<b>${esc(b)}</b></div>`).join(''):'<div>Status<b>Belum ada data — upload file Excel</b></div>'}
 $('xFile').addEventListener('change',async()=>{
   const f=$('xFile').files[0];parsed=null;$('xUpload').hidden=true;$('xPreview').innerHTML='';if(!f)return;
@@ -506,6 +539,56 @@ $('xUpload').onclick=async()=>{
     parsed=null;$('xUpload').hidden=true;$('xPreview').innerHTML='';$('xFile').value='';loadStatus();
   }catch(e){msg('xMsg','Upload gagal: '+friendly(e)+'. Data lama tetap dipakai; silakan coba lagi.','err')}
   finally{b.disabled=false;$('xFile').disabled=false;setTimeout(()=>{$('xBar').hidden=true;bar.style.width='0'},1500)}};
+
+// ---------- Admin: referensi ----------
+function parseCsv(text){
+  text=text.replace(/^﻿/,'');const first=text.slice(0,text.indexOf('\n')>0?text.indexOf('\n'):text.length);
+  const cnt=c=>first.split(c).length-1;const del=[';',',','\t'].sort((a,b)=>cnt(b)-cnt(a))[0];
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c;continue}
+    if(c==='"'&&f==='')q=true;else if(c===del){row.push(f);f=''}else if(c==='\n'){row.push(f.replace(/\r$/,''));rows.push(row);row=[];f=''}else f+=c}
+  if(f!==''||row.length){row.push(f.replace(/\r$/,''));rows.push(row)}
+  return rows}
+let refParsed=null;
+$('rFile').addEventListener('change',async()=>{
+  const f=$('rFile').files[0];refParsed=null;$('rUpload').hidden=true;$('rPreview').innerHTML='';if(!f)return;
+  msg('rMsg','Membaca file…');
+  try{
+    const rows=parseCsv(await f.text());if(rows.length<2)throw new Error('File kosong');
+    const h=rows[0].map(x=>x.trim().toLowerCase().replace(/[\s-]+/g,'_'));
+    const idx=n=>h.findIndex(x=>n.includes(x));
+    const c={pn:idx(['part_number','partnumber','part_no','pn']),model:idx(['model']),arr:idx(['arrangement','arr']),grp:idx(['nama_grup','grup','group','nama_group'])};
+    const miss=Object.entries(c).filter(([k,v])=>v<0).map(([k])=>({pn:'part_number',model:'model',arr:'arrangement',grp:'nama_grup'})[k]);
+    if(miss.length)throw new Error('Kolom tidak ditemukan: '+miss.join(', ')+'. Baris pertama harus berisi judul kolom.');
+    const seen=new Set(),out=[];let dup=0;
+    for(let i=1;i<rows.length;i++){const r=rows[i];const pn=(r[c.pn]||'').trim();if(!pn)continue;
+      const o={pn_key:pn.toUpperCase(),model:(r[c.model]||'').trim()||null,arrangement:(r[c.arr]||'').trim()||null,nama_grup:(r[c.grp]||'').trim()||null};
+      const k=o.pn_key+'\u0001'+o.model+'\u0001'+o.arrangement+'\u0001'+o.nama_grup;if(seen.has(k)){dup++;continue}seen.add(k);out.push(o)}
+    const parts=new Set(out.map(o=>o.pn_key)).size,models=new Set(out.map(o=>o.model)).size;
+    refParsed={rows:out,name:f.name};
+    $('rPreview').innerHTML=`<div class="stat"><div>Baris referensi<b>${fmt.format(out.length)}</b></div><div>Part number<b>${fmt.format(parts)}</b></div><div>Model<b>${fmt.format(models)}</b></div><div>Duplikat dibuang<b>${fmt.format(dup)}</b></div></div>
+      <div class="scroll"><table><thead><tr><th>Part number</th><th>Model</th><th>Arrangement</th><th>Nama grup</th></tr></thead><tbody>${out.slice(0,4).map(o=>`<tr><td>${esc(o.pn_key)}</td><td>${esc(o.model)}</td><td>${esc(o.arrangement)}</td><td>${esc(o.nama_grup)}</td></tr>`).join('')}</tbody></table></div>`;
+    msg('rMsg','File terbaca. Periksa ringkasan di atas, lalu klik “Upload & aktifkan”.','ok');$('rUpload').hidden=false;
+  }catch(e){msg('rMsg','Gagal membaca file: '+e.message,'err')}});
+$('rUpload').onclick=async()=>{
+  if(!refParsed)return;const b=$('rUpload');b.disabled=true;$('rFile').disabled=true;$('rBar').hidden=false;
+  const batch=crypto.randomUUID();const all=refParsed.rows.map(o=>({batch,...o}));
+  const SIZE=5000,chunks=[];for(let i=0;i<all.length;i+=SIZE)chunks.push(all.slice(i,i+SIZE));
+  let done=0,next=0;const bar=$('rBar').firstChild;
+  const worker=async()=>{while(next<chunks.length){const c=chunks[next++];let tries=0;
+    for(;;){const {error}=await sb.from('part_refs').insert(c);if(!error)break;if(++tries>3)throw error;await new Promise(r=>setTimeout(r,1500*tries))}
+    done+=c.length;bar.style.width=(done/all.length*90)+'%';msg('rMsg',`Mengupload ${fmt.format(done)} dari ${fmt.format(all.length)} baris…`)}};
+  try{
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    msg('rMsg','Mengaktifkan referensi baru…');
+    const {error:ae}=await sb.rpc('activate_ref_batch',{p_batch:batch,p_file:refParsed.name});if(ae)throw ae;
+    bar.style.width='95%';msg('rMsg','Referensi baru aktif. Membersihkan data lama…');
+    for(let k=0;k<100;k++){const {data:n,error}=await sb.rpc('purge_old_refs',{p_limit:20000});if(error||!n)break}
+    bar.style.width='100%';msg('rMsg',`Selesai. ${fmt.format(all.length)} baris referensi aktif.`,'ok');
+    refParsed=null;$('rUpload').hidden=true;$('rPreview').innerHTML='';$('rFile').value='';loadStatus();
+  }catch(e){msg('rMsg','Upload gagal: '+friendly(e)+'. Referensi lama tetap dipakai; silakan coba lagi.','err')}
+  finally{b.disabled=false;$('rFile').disabled=false;setTimeout(()=>{$('rBar').hidden=true;bar.style.width='0'},1500)}};
 
 // ---------- Admin: kode undangan ----------
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
